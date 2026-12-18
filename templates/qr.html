@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Scan untuk Absensi – {{ k.judul }}</title>
+<style>
+  [hidden] { display:none !important; }
+  html, body { margin:0; height:100%; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:#fff; color:#1d1b22; }
+  .wadah { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2vh; text-align:center; padding:2vh 4vw; box-sizing:border-box; border-top:1.2vh solid {{ k.warna }}; }
+  /* kolom logo kiri & kanan sama lebar -> judul selalu tepat di tengah layar */
+  .kop { display:grid; grid-template-columns:16vw minmax(0, 60vw) 16vw; align-items:center; gap:2vw; width:min(96vw, 100%); }
+  .kop img { height:12vh; max-width:16vw; object-fit:contain; justify-self:center; }
+  .kop h1 { font-size:2.8vh; line-height:1.35; margin:0; text-align:center; color:{{ k.warna }}; }
+  .kop .sub { font-size:2vh; color:#555; margin-top:.6vh; text-align:center; }
+  .qr { height:56vh; aspect-ratio:1; image-rendering:pixelated; }
+  .tunggu { height:56vh; display:flex; align-items:center; justify-content:center; color:#6b6b76; font-size:3vh; }
+  .ajak { font-size:4vh; font-weight:700; margin:0; }
+  .url { font-family:ui-monospace,Consolas,monospace; font-size:2.4vh; background:{{ warna_muda(k.warna) }}; padding:.6vh 1.4vw; border-radius:1vh; }
+  .jumlah { font-size:2.2vh; color:#6b6b76; }
+  .hitung { width:56vh; height:1vh; background:#eee; border-radius:1vh; overflow:hidden; }
+  .hitung .isi { height:100%; width:100%; background:{{ k.warna }}; }
+  .ket-dinamis { font-size:2vh; color:#6b6b76; }
+</style>
+</head>
+<body>
+<div class="wadah">
+  <div class="kop">
+    <img src="/admin/logo/{{ k.id }}.png?v={{ k.diubah|urlencode }}" alt="Logo">
+    <div><h1>{{ k.judul }}</h1>
+      {% if k.tanggal or k.tempat %}<div class="sub">{{ k.tanggal }}{% if k.tanggal and k.tempat %} · {% endif %}{{ k.tempat }}</div>{% endif %}</div>
+    {% if k.ada_logo2 %}<img src="/admin/logo/{{ k.id }}.png?pos=2&v={{ k.diubah|urlencode }}" alt="Logo kedua">{% else %}<span></span>{% endif %}
+  </div>
+  <p class="ajak">Scan untuk mengisi Daftar Hadir</p>
+  <img class="qr" id="qr" alt="QR Code" hidden>
+  <div class="tunggu" id="tunggu">Menyiapkan alamat…</div>
+  <div class="hitung" id="hitung" hidden><div class="isi" id="hitung-isi"></div></div>
+  <div class="ket-dinamis" id="ket-dinamis" hidden></div>
+  <div class="url" id="url"></div>
+  <div class="jumlah"><span id="n">0</span> peserta telah hadir</div>
+</div>
+<script>
+const PILIH = {{ pilih|tojson }}, KID = {{ k.id }}, KODE = {{ k.kode|tojson }};
+let dasar = '', tampil = null, info = { dinamis: false }, akhirJendela = 0, tToken = null;
+async function alamat() {
+  try {
+    const j = await (await fetch('/admin/api/alamat')).json();
+    const p = PILIH === 'auto' ? (j.pilihan.find(x => x.id === 'internet' && x.siap) || j.pilihan.find(x => x.id !== 'internet'))
+                               : j.pilihan.find(x => x.id === PILIH);
+    dasar = p && p.siap && p.dasar ? p.dasar : '';
+    gambar();
+  } catch (e) {}
+}
+async function token() {   // diminta ulang tepat saat QR harus berganti
+  clearTimeout(tToken);
+  try { info = await (await fetch(`/admin/api/k/${KID}/token`)).json(); }
+  catch (e) { tToken = setTimeout(token, 2000); return; }
+  if (info.dinamis) { akhirJendela = Date.now() + info.sisa * 1000; tToken = setTimeout(token, info.sisa * 1000 + 150); }
+  else tToken = setTimeout(token, 5000);
+  gambar();
+}
+function gambar() {
+  const url = dasar ? `${dasar}/k/${KODE}` + (info.dinamis && info.token ? '?t=' + info.token : '') : '';
+  document.getElementById('hitung').hidden = document.getElementById('ket-dinamis').hidden = !info.dinamis || !url;
+  document.getElementById('url').hidden = !!info.dinamis;
+  if (url === tampil) return;
+  tampil = url;
+  document.getElementById('url').textContent = url;
+  if (!url) { document.getElementById('qr').hidden = true; document.getElementById('tunggu').hidden = false; return; }
+  const im = new Image();   // muat dulu baru tukar -> tidak berkedip di proyektor
+  im.onload = () => { if (tampil === url) { const q = document.getElementById('qr'); q.src = im.src; q.hidden = false;
+    document.getElementById('tunggu').hidden = true; } };
+  im.src = '/admin/qr.png?u=' + encodeURIComponent(url);
+}
+setInterval(() => {
+  if (!info.dinamis) return;
+  const sisa = Math.max(0, akhirJendela - Date.now()) / 1000;
+  document.getElementById('hitung-isi').style.width = (100 * sisa / info.interval) + '%';
+  document.getElementById('ket-dinamis').textContent = `QR berganti otomatis dalam ${Math.ceil(sisa)} detik · pindai langsung dari layar ini`;
+}, 200);
+async function jumlah() {
+  try { const j = await (await fetch(`/admin/api/k/${KID}/data`)).json(); if (j.peserta) document.getElementById('n').textContent = j.peserta.length; } catch (e) {}
+}
+alamat(); token(); jumlah(); setInterval(alamat, 3000); setInterval(jumlah, 5000);
+</script>
+</body>
+</html>

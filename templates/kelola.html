@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ k.judul }} – Panel Kegiatan</title>
+<link rel="icon" href="/admin/logo/{{ k.id }}.png">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<style>
+  :root { --tema:{{ k.warna }}; --tema-muda:{{ warna_muda(k.warna) }}; --tema-teks:{{ warna_teks(k.warna) }}; }
+  .isi { display:grid; grid-template-columns:320px 1fr; gap:18px; }
+  @media (max-width:900px) { .isi { grid-template-columns:1fr; } }
+  .qr-kotak { aspect-ratio:1; display:flex; align-items:center; justify-content:center; border:1px solid #eee; border-radius:8px; margin-top:10px; }
+  .qr-kotak img { width:100%; image-rendering:pixelated; }
+  .dinamis { margin:10px 0 0; padding:9px 10px; border-radius:8px; background:#f6f4f9; font-size:.86rem; }
+  .dinamis select { width:auto; padding:3px 6px; font-size:.82rem; margin-left:auto; }
+  .dinamis .judul-opsi { flex-wrap:nowrap; }
+  .hitung { height:6px; background:#eee; border-radius:3px; overflow:hidden; margin-top:8px; }
+  .hitung .isi { height:100%; background:var(--tema); width:100%; }
+  #hitung-teks { text-align:center; margin-top:4px; }
+  .url { font-family:ui-monospace,Consolas,monospace; font-size:.82rem; background:var(--tema-muda); padding:7px 9px; border-radius:7px; word-break:break-all; margin:8px 0; }
+  .status { display:flex; align-items:center; justify-content:space-between; padding:10px; border-radius:8px; }
+  .status.buka { background:#e6f5ec; } .status.tutup { background:#fdecea; }
+  .kanan-atas { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px; }
+  .jumlah { font-size:1.6rem; font-weight:700; color:var(--tema); }
+  .alat { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px; }
+  .saring { display:flex; gap:6px; flex-wrap:wrap; }
+  .saring button { background:#f3f1f6; color:#444; padding:6px 12px; font-size:.85rem; }
+  .saring button.aktif { background:var(--tema); color:var(--tema-teks); }
+  .alat input[type=search] { max-width:260px; margin-left:auto; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  th, td { border-bottom:1px solid #eee; padding:6px 8px; text-align:left; vertical-align:middle; }
+  th { background:var(--tema-muda); position:sticky; top:0; z-index:1; }
+  td.ttd img { height:42px; max-width:140px; object-fit:contain; }
+  td.no { width:42px; text-align:center; }
+  .hapus { background:none; color:var(--merah); padding:4px 8px; font-size:.8rem; }
+  .kosong { text-align:center; color:var(--abu); padding:30px; }
+  .gulir { max-height:calc(100vh - 250px); overflow:auto; }
+  .baru { animation:sorot 2s ease-out; }
+  @keyframes sorot { from { background:#fff6c7; } to { background:transparent; } }
+  .info-keg { font-size:.85rem; line-height:1.45; display:grid; grid-template-columns:auto 1fr; column-gap:12px; row-gap:6px; }
+  .info-keg b { color:var(--abu); font-weight:600; }
+</style>
+</head>
+<body>
+<header class="atas">
+  <img src="/admin/logo/{{ k.id }}.png?v={{ k.diubah|urlencode }}" alt="">
+  <div><div class="tag"><a href="/admin">← Semua kegiatan</a> · PANEL KEGIATAN</div><h1>{{ k.judul }}</h1></div>
+  <div class="kanan">
+    <a class="btn" href="/k/{{ k.kode }}" target="_blank">Lihat form peserta</a>
+    <a class="btn" href="/admin/k/{{ k.id }}/atur">⚙ Pengaturan</a>
+  </div>
+</header>
+
+<div class="wadah isi">
+  <aside>
+    <div class="kartu">
+      <h2>QR untuk peserta</h2>
+      <div class="tunnel" id="tunnel"><span class="titik"></span><span id="tunnel-teks">Memeriksa akses internet…</span></div>
+      <div class="dinamis opsi">
+        <input type="checkbox" id="qr-dinamis" {{ 'checked' if k.qr_dinamis }}>
+        <div class="judul-opsi"><label for="qr-dinamis" style="cursor:pointer"><b>QR dinamis</b></label>
+          <select id="qr-interval" title="Interval pergantian QR">
+            {% for d in [10, 15, 20, 30, 60] %}<option value="{{ d }}" {{ 'selected' if k.qr_interval == d }}>tiap {{ d }} dtk</option>{% endfor %}
+          </select></div>
+        <label class="ket" for="qr-dinamis">QR berganti otomatis; tautan yang difoto/diteruskan kedaluwarsa</label>
+      </div>
+      <div class="qr-kotak"><img id="qr" alt="QR Code" hidden><div id="qr-tunggu" class="kecil">Menunggu alamat…</div></div>
+      <div class="hitung" id="hitung" hidden><div class="isi" id="hitung-isi"></div></div>
+      <div class="kecil" id="hitung-teks" hidden></div>
+      <div class="url" id="url"></div>
+      <div class="aksi"><button class="kedua" id="salin" type="button">Salin tautan</button></div>
+      <label class="l" for="pilih">Alamat yang dipakai QR</label>
+      <select id="pilih"><option value="auto">Otomatis (internet bila tersedia)</option></select>
+      <div class="kecil" style="margin-top:6px" id="catatan-pilih"></div>
+      <a class="btn utama penuh" id="layar-penuh" target="_blank">Tampilkan QR Layar Penuh</a>
+    </div>
+
+    <div class="kartu" style="margin-top:16px">
+      <h2>Info kegiatan</h2>
+      <div class="info-keg">
+        <b>Tanggal</b><span>{{ k.tanggal or '—' }}</span>
+        <b>Tempat</b><span>{{ k.tempat or '—' }}</span>
+        <b>Peserta</b><span>{{ k.jenis|map(attribute='nama')|join(', ') }}</span>
+      </div>
+      <a class="btn polos penuh" href="/admin/k/{{ k.id }}/atur">Ubah judul, logo, warna &amp; jenis peserta</a>
+      <div class="status" id="status" style="margin-top:12px"><span id="status-teks"></span><button class="kedua" id="toggle"></button></div>
+    </div>
+  </aside>
+
+  <section class="kartu">
+    <div class="kanan-atas">
+      <div><span class="jumlah" id="jumlah">0</span> <span class="kecil">peserta hadir</span>
+        <div class="kecil" id="rincian"></div></div>
+      <div class="aksi">
+        <select id="jenis-pdf" style="width:auto" title="Isi rekap">
+          <option value="semua">{{ 'Semua jenis' if k.jenis|length > 1 else 'Semua peserta' }}</option>
+          {% if k.jenis|length > 1 %}{% for j in k.jenis %}<option value="{{ loop.index0 }}">{{ j.nama }} saja</option>{% endfor %}{% endif %}
+        </select>
+        <a class="btn utama" id="lihat-pdf" target="_blank">Lihat PDF</a>
+        <a class="btn utama" id="unduh-pdf">Unduh PDF</a>
+        <a class="btn kedua" id="unduh-csv" title="Untuk diolah di Excel">CSV</a>
+        <button class="bahaya" id="hapus-semua">Hapus Semua</button>
+      </div>
+    </div>
+    <div class="alat">
+      <div class="saring" id="saring"></div>
+      <input type="search" id="cari" placeholder="Cari nama / nomor induk / asal / telepon…">
+    </div>
+    <div class="gulir">
+      <table>
+        <thead><tr><th class="no">No</th>{% if k.jenis|length > 1 %}<th>Jenis</th>{% endif %}<th>{{ k.label_nama }}</th>{% if ada_induk %}<th>Nomor Induk</th>{% endif %}
+          <th>{{ k.jenis|map(attribute='label_asal')|unique|join(' / ') }}</th><th>Nomor Telepon</th><th>TTD</th><th>Waktu</th><th></th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="8" class="kosong">Memuat…</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+const KID = {{ k.id }}, KODE = {{ k.kode|tojson }}, JENIS = {{ k.jenis|map(attribute='nama')|list|tojson }};
+const MULTI = JENIS.length > 1, ADA_INDUK = {{ ada_induk|tojson }};
+const PALET = [['#fff2d6', '#8a5a00'], ['#e4f6ea', '#1d7a45'], ['#e3f0ff', '#1f5fa8'], ['#fbe4f0', '#9b2463'],
+               ['#ece6fb', '#5b3aa8'], ['#e0f5f5', '#0f6b6b'], ['#f6ece0', '#7a4b14'], ['#eceff3', '#3a4655']];
+const $ = id => document.getElementById(id);
+function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+function lencana(j) { const p = PALET[Math.max(0, JENIS.indexOf(j)) % PALET.length];
+  return `<span class="lencana" style="background:${p[0]};color:${p[1]}">${esc(j)}</span>`; }
+
+// ---------- QR & alamat (+ QR dinamis)
+let dasar = '', urlTampil = null, infoToken = { dinamis: false }, akhirJendela = 0, tToken = null;
+async function muatAlamat() {
+  try {
+    const j = await (await fetch('/admin/api/alamat')).json();
+    const t = j.tunnel, el = $('tunnel');
+    const teks = { online: 'Internet AKTIF — peserta bisa absen dari jaringan mana pun',
+      menyiapkan: 'Menyiapkan Cloudflare Tunnel…', mengunduh: t.pesan, menghubungkan: 'Menghubungkan ke Cloudflare…',
+      'menyambung-ulang': t.pesan || 'Tunnel terputus, menyambung ulang…', galat: 'Tunnel gagal: ' + (t.pesan || ''),
+      mati: 'Akses internet dimatikan (config.ini). Hanya jaringan lokal.' };
+    el.className = 'tunnel ' + (t.status === 'online' ? 'online' : t.status === 'galat' ? 'galat' : t.status === 'mati' ? '' : 'proses');
+    $('tunnel-teks').textContent = teks[t.status] || t.status;
+
+    const sel = $('pilih'), pilihan = sel.value;
+    const opsi = ['<option value="auto">Otomatis (internet bila tersedia)</option>']
+      .concat(j.pilihan.map(p => `<option value="${p.id}">${p.label}${p.siap ? '' : ' (belum siap)'}</option>`)).join('');
+    if (sel.innerHTML !== opsi) { sel.innerHTML = opsi; sel.value = pilihan; if (!sel.value) sel.value = 'auto'; }
+    const p = sel.value === 'auto' ? (j.pilihan.find(x => x.id === 'internet' && x.siap) || j.pilihan.find(x => x.id !== 'internet'))
+                                   : j.pilihan.find(x => x.id === sel.value);
+    dasar = p && p.siap && p.dasar ? p.dasar : '';
+    $('catatan-pilih').textContent = !p ? '' : p.id === 'internet'
+      ? 'Alamat quick tunnel berganti bila aplikasi dijalankan ulang — tampilkan QR dari layar ini, jangan dicetak jauh hari.'
+      : 'Alamat lokal: peserta harus tersambung ke Wi-Fi/hotspot yang sama dengan laptop.';
+    $('layar-penuh').href = `/admin/k/${KID}/qr?pilih=` + encodeURIComponent(sel.value);
+    tampilkanQR();
+  } catch (e) {}
+}
+
+// Token QR diminta ulang tepat saat jendela waktunya berganti
+async function muatToken() {
+  clearTimeout(tToken);
+  try { infoToken = await (await fetch(`/admin/api/k/${KID}/token`)).json(); }
+  catch (e) { tToken = setTimeout(muatToken, 2000); return; }
+  if (infoToken.dinamis) {
+    akhirJendela = Date.now() + infoToken.sisa * 1000;
+    tToken = setTimeout(muatToken, infoToken.sisa * 1000 + 150);
+  } else {
+    tToken = setTimeout(muatToken, 5000);
+  }
+  tampilkanQR();
+}
+
+function urlQR() {
+  if (!dasar) return '';
+  return `${dasar}/k/${KODE}` + (infoToken.dinamis && infoToken.token ? '?t=' + infoToken.token : '');
+}
+function tampilkanQR() {
+  const url = urlQR(), din = !!infoToken.dinamis;
+  $('hitung').hidden = $('hitung-teks').hidden = !din || !url;
+  $('salin').disabled = din;
+  $('salin').title = din ? 'QR dinamis aktif: tautan berganti terus, tidak bisa dibagikan' : '';
+  $('url').textContent = !url ? '—' : din ? `${dasar}/k/${KODE}?t=…  (berganti tiap ${infoToken.interval} dtk)` : url;
+  if (url === urlTampil) return;
+  urlTampil = url;
+  if (!url) { $('qr').hidden = true; $('qr-tunggu').hidden = false; return; }
+  const im = new Image();   // muat dulu baru tukar -> tidak berkedip
+  im.onload = () => { if (urlTampil === url) { $('qr').src = im.src; $('qr').hidden = false; $('qr-tunggu').hidden = true; } };
+  im.src = '/admin/qr.png?u=' + encodeURIComponent(url);
+}
+setInterval(() => {
+  if (!infoToken.dinamis) return;
+  const sisa = Math.max(0, akhirJendela - Date.now()) / 1000;
+  $('hitung-isi').style.width = (100 * sisa / infoToken.interval) + '%';
+  $('hitung-teks').textContent = `QR berganti dalam ${Math.ceil(sisa)} detik`;
+}, 200);
+
+async function simpanDinamis() {
+  await fetch(`/admin/api/k/${KID}/qr-dinamis`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ dinamis: $('qr-dinamis').checked, interval: +$('qr-interval').value }) });
+  muatToken();
+}
+$('qr-dinamis').addEventListener('change', simpanDinamis);
+$('qr-interval').addEventListener('change', simpanDinamis);
+$('pilih').addEventListener('change', () => { urlTampil = null; muatAlamat(); });
+$('salin').onclick = async () => {
+  const url = urlQR(); if (!url || infoToken.dinamis) return;
+  try { await navigator.clipboard.writeText(url); $('salin').textContent = 'Tersalin ✓'; }
+  catch (e) { prompt('Salin tautan ini:', url); }
+  setTimeout(() => $('salin').textContent = 'Salin tautan', 1500);
+};
+
+// ---------- data peserta
+let semua = [], versi = '', idDikenal = new Set(), pertama = true, saring = '';
+$('saring').hidden = !MULTI;
+$('saring').innerHTML = MULTI ? ['<button class="aktif" data-j="">Semua</button>']
+  .concat(JENIS.map(j => `<button data-j="${esc(j)}">${esc(j)}</button>`)).join('') : '';
+
+function gambar() {
+  $('jumlah').textContent = semua.length;
+  $('rincian').textContent = MULTI ? JENIS.map(k => `${k} ${semua.filter(r => r.jenis === k).length}`).join(' · ') : '';
+  const q = $('cari').value.trim().toLowerCase();
+  let p = saring ? semua.filter(r => r.jenis === saring) : semua;
+  const nomor = new Map(p.map((r, i) => [r.id, i + 1]));
+  if (q) p = p.filter(r => (r.nama + ' ' + r.induk + ' ' + r.asal + ' ' + r.telepon).toLowerCase().includes(q));
+  const kol = (MULTI ? 8 : 7) + (ADA_INDUK ? 1 : 0);
+  $('tbody').innerHTML = p.length ? p.map(r => `
+    <tr class="${!pertama && !idDikenal.has(r.id) ? 'baru' : ''}">
+      <td class="no">${nomor.get(r.id)}</td>${MULTI ? `<td>${lencana(r.jenis)}</td>` : ''}<td>${esc(r.nama)}</td>${ADA_INDUK ? `<td>${esc(r.induk || '–')}</td>` : ''}<td>${esc(r.asal)}</td>
+      <td>${esc(r.telepon)}</td><td class="ttd"><img loading="lazy" src="/admin/ttd/${r.id}.png" alt="TTD"></td>
+      <td class="kecil">${r.waktu.slice(11, 16)}</td>
+      <td><button class="hapus" data-id="${r.id}" data-nama="${esc(r.nama)}">Hapus</button></td>
+    </tr>`).join('') : `<tr><td colspan="${kol}" class="kosong">${q ? 'Tidak ada yang cocok.' : saring ? 'Belum ada peserta ' + esc(saring) + '.' : 'Belum ada peserta. Minta peserta memindai QR di samping.'}</td></tr>`;
+  idDikenal = new Set(semua.map(r => r.id)); pertama = false;
+}
+
+async function muat() {
+  try {
+    const j = await (await fetch(`/admin/api/k/${KID}/data?versi=` + encodeURIComponent(versi))).json();
+    if (j.sama) return;
+    versi = j.versi; semua = j.peserta; tampilStatus(!!j.kegiatan.buka); gambar();
+  } catch (e) {}
+}
+function tampilStatus(buka) {
+  $('status').className = 'status ' + (buka ? 'buka' : 'tutup');
+  $('status-teks').textContent = buka ? 'Absensi DIBUKA' : 'Absensi DITUTUP';
+  $('toggle').textContent = buka ? 'Tutup' : 'Buka';
+  $('toggle').dataset.buka = buka ? '1' : '0';
+}
+$('toggle').onclick = async () => {
+  await fetch(`/admin/api/k/${KID}/buka`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ buka: $('toggle').dataset.buka !== '1' }) });
+  versi = ''; muat();
+};
+$('saring').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  saring = b.dataset.j; $('saring').querySelectorAll('button').forEach(x => x.classList.toggle('aktif', x === b)); gambar();
+});
+$('cari').addEventListener('input', gambar);
+$('tbody').addEventListener('click', async e => {
+  const b = e.target.closest('.hapus'); if (!b) return;
+  if (!confirm(`Hapus data hadir "${b.dataset.nama}"?`)) return;
+  await fetch(`/admin/api/hadir/${b.dataset.id}/hapus`, { method: 'POST' }); versi = ''; muat();
+});
+$('hapus-semua').onclick = async () => {
+  const t = prompt('Semua data hadir KEGIATAN INI akan dihapus permanen. Pastikan PDF sudah diunduh.\nKetik HAPUS untuk melanjutkan:');
+  if (t !== 'HAPUS') return;
+  await fetch(`/admin/api/k/${KID}/hapus-semua`, { method: 'POST' }); versi = ''; muat();
+};
+function setTautan() {
+  const q = 'jenis=' + $('jenis-pdf').value;
+  $('lihat-pdf').href = `/admin/k/${KID}/export.pdf?${q}`;
+  $('unduh-pdf').href = `/admin/k/${KID}/export.pdf?unduh=1&${q}`;
+  $('unduh-csv').href = `/admin/k/${KID}/export.csv?${q}`;
+}
+$('jenis-pdf').addEventListener('change', setTautan); setTautan();
+
+muatAlamat(); setInterval(muatAlamat, 3000);
+muatToken();
+muat(); setInterval(muat, 3000);
+</script>
+</body>
+</html>

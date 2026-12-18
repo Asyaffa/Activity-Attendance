@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistem Absensi QR – Daftar Kegiatan</title>
+<link rel="icon" href="{{ url_for('static', filename='logo_web.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<style>
+  .judul-hal { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .judul-hal h2 { margin:0; font-size:1.15rem; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:16px; }
+  .keg { display:flex; flex-direction:column; gap:10px; border-top:5px solid var(--w); }
+  .keg .atas { display:flex; gap:12px; align-items:flex-start; }
+  .keg img { width:56px; height:56px; object-fit:contain; flex:none; }
+  .keg h3 { font-size:.95rem; margin:0 0 4px; line-height:1.35; }
+  .keg .jml { font-size:1.6rem; font-weight:700; color:var(--w); line-height:1; }
+  .keg .bawah { display:flex; justify-content:space-between; align-items:flex-end; gap:8px; margin-top:auto; }
+  .keg .aksi button, .keg .aksi a { padding:7px 11px; font-size:.85rem; }
+  .kosong { text-align:center; padding:50px 20px; color:var(--abu); }
+  .cari { width:260px; }
+  .judul-hal .aksi { flex-wrap:nowrap; }
+</style>
+</head>
+<body>
+<header class="atas">
+  <img src="{{ url_for('static', filename='logo_web.png') }}" alt="">
+  <div><div class="tag">PANEL ADMIN · hanya dapat dibuka di laptop ini</div><h1>Sistem Absensi QR — Daftar Kegiatan</h1></div>
+  <div class="kanan"><div class="tunnel" id="tunnel"><span class="titik"></span><span id="tunnel-teks">Memeriksa internet…</span></div></div>
+</header>
+
+<div class="wadah">
+  <div class="judul-hal">
+    <h2>Kegiatan</h2>
+    <div class="aksi">
+      <input type="search" class="cari" id="cari" placeholder="Cari kegiatan…">
+      <a class="btn utama" href="/admin/baru">+ Kegiatan Baru</a>
+    </div>
+  </div>
+  <div class="grid" id="grid"></div>
+  <div class="kartu kosong" id="kosong" hidden>
+    <p><b>Belum ada kegiatan.</b></p>
+    <p>Buat kegiatan baru: atur judul, logo, warna, dan jenis peserta, lalu tampilkan QR-nya.</p>
+    <a class="btn utama" href="/admin/baru">+ Buat Kegiatan</a>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+let data = [];
+
+function gambar() {
+  const q = $('cari').value.trim().toLowerCase();
+  const tampil = data.filter(k => !q || (k.judul + ' ' + k.tanggal + ' ' + k.tempat).toLowerCase().includes(q));
+  $('kosong').hidden = data.length > 0;
+  $('grid').innerHTML = tampil.map(k => `
+    <div class="kartu keg" style="--w:${k.warna}">
+      <div class="atas">
+        <img src="/admin/logo/${k.id}.png?v=${encodeURIComponent(k.diubah)}" alt="">
+        <div>
+          <h3>${esc(k.judul)}</h3>
+          <div class="kecil">${esc([k.tanggal, k.tempat].filter(Boolean).join(' · ') || 'Tanggal & tempat belum diisi')}</div>
+          <div class="kecil" style="margin-top:4px">Peserta: ${k.jenis.map(esc).join(', ')}</div>
+        </div>
+      </div>
+      <div class="bawah">
+        <div><div class="jml">${k.jumlah}</div><div class="kecil">hadir · <span class="lencana ${k.buka ? 'buka' : 'tutup'}">${k.buka ? 'Dibuka' : 'Ditutup'}</span></div></div>
+        <div class="aksi">
+          <a class="btn utama" href="/admin/k/${k.id}">Kelola</a>
+          <a class="btn polos" href="/admin/k/${k.id}/atur">Pengaturan</a>
+          <a class="btn polos" href="/admin/baru?salin=${k.id}" title="Buat kegiatan baru dengan pengaturan yang sama">Duplikat</a>
+        </div>
+      </div>
+    </div>`).join('');
+}
+
+async function muat() {
+  try {
+    const j = await (await fetch('/admin/api/kegiatan')).json();
+    data = j.kegiatan; gambar();
+    const t = j.tunnel, el = $('tunnel');
+    el.className = 'tunnel ' + (t.status === 'online' ? 'online' : t.status === 'galat' ? 'galat' : t.status === 'mati' ? '' : 'proses');
+    $('tunnel-teks').textContent = { online: 'Internet aktif', mati: 'Internet mati (lokal saja)', galat: 'Tunnel gagal' }[t.status] || 'Menghubungkan…';
+  } catch (e) {}
+}
+$('cari').addEventListener('input', gambar);
+muat(); setInterval(muat, 5000);
+</script>
+</body>
+</html>

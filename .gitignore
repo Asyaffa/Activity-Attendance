@@ -1,0 +1,53 @@
+# ==========================================================
+# Sistem Absensi QR - .gitignore
+# ==========================================================
+
+# --- Data peserta (nama, nomor telepon, tanda tangan) ------
+# JANGAN di-commit: berisi data pribadi peserta.
+data/*
+!data/.gitkeep
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# --- Rahasia & konfigurasi lokal ---------------------------
+# config.ini bisa berisi token Cloudflare Tunnel (mode token).
+# Aplikasi membuat config.ini bawaan sendiri saat pertama dijalankan.
+config.ini
+.env
+.env.*
+
+# --- Biner cloudflared (diunduh otomatis per sistem operasi)
+bin/
+cloudflared
+cloudflared.exe
+
+# --- Hasil export ------------------------------------------
+Daftar_Hadir_*.pdf
+Daftar_Hadir_*.csv
+
+# --- Python ------------------------------------------------
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+
+# --- Log ---------------------------------------------------
+*.log
+
+# --- Editor / IDE ------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+
+# --- Sistem operasi ----------------------------------------
+.DS_Store
+Thumbs.db
+desktop.ini

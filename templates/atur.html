@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ 'Pengaturan Kegiatan' if k and k.id else 'Kegiatan Baru' }} – Sistem Absensi QR</title>
+<link rel="icon" href="{{ url_for('static', filename='logo_web.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='admin.css') }}">
+<style>
+  .isi { display:grid; grid-template-columns:minmax(0, 1fr) 380px; gap:18px; align-items:start; }
+  @media (max-width:1000px) { .isi { grid-template-columns:1fr; } }
+  .dua { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .bantu { font-size:.76rem; color:var(--abu); margin-top:3px; }
+  .logo-kotak { display:flex; gap:14px; align-items:center; }
+  .logo-kotak img { width:96px; height:96px; object-fit:contain; border:1px solid #eee; border-radius:10px; padding:6px; background:#fff; }
+  .pil-logo { display:flex; align-items:center; gap:6px; border:1.5px solid #d6d0df; border-radius:8px; padding:7px 12px; cursor:pointer; font-size:.88rem; }
+  .pil-logo:has(input:checked) { border-color:var(--tema); background:var(--tema-muda); }
+  .pil-logo input { margin:0; width:16px; height:16px; accent-color:var(--tema); }
+  .kotak-opsi { border:1.5px solid #d6d0df; border-radius:8px; padding:10px 12px; max-width:680px; font-size:.9rem; }
+  .kotak-opsi:has(#qr_dinamis:checked) { border-color:var(--tema); background:var(--tema-muda); }
+  #logo2-pratinjau:not([src]), #logo2-pratinjau[src=""] { visibility:hidden; }
+  .hp .kepala .logos { display:flex; justify-content:center; gap:10px; }
+  .warna { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .warna input[type=color] { width:46px; height:38px; border:1.5px solid #d6d0df; border-radius:8px; padding:2px; background:#fff; cursor:pointer; }
+  .warna .contoh { width:28px; height:28px; border-radius:50%; cursor:pointer; border:2px solid #fff; box-shadow:0 0 0 1px #ccc; }
+  .jenis-baris { display:grid; grid-template-columns:54px 1fr 1fr 34px; gap:8px; align-items:start;
+                 padding:10px; border:1px solid #ece8f2; border-radius:10px; margin-bottom:8px; background:#fcfbfe; }
+  .jenis-baris .lebar { grid-column:2 / 4; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .jenis-baris .tombol { display:flex; flex-direction:column; gap:4px; grid-row:span 2; }
+  .jenis-baris .tombol button { padding:4px 8px; font-size:.8rem; }
+  .jenis-baris input { width:100%; padding:7px 9px; font-size:.9rem; font:inherit; border:1.5px solid #d6d0df; border-radius:8px; background:#fff; }
+  .jenis-baris .ikon { text-align:center; font-size:1.2rem; }
+  .jenis-baris .induk { grid-column:2 / 4; display:grid; grid-template-columns:1fr auto auto; gap:10px; align-items:center; }
+  .jenis-baris .induk label { display:flex; gap:4px; align-items:center; font-size:.8rem; white-space:nowrap; cursor:pointer; }
+  .jenis-baris .induk input[type=checkbox] { width:16px; height:16px; margin:0; accent-color:var(--tema); }
+  .jenis-baris .info { grid-column:2 / 4; }
+  .preset { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px; }
+  .preset button { padding:6px 10px; font-size:.8rem; }
+  /* pratinjau */
+  .pratinjau { position:sticky; top:16px; }
+  .hp { border:8px solid #222; border-radius:28px; overflow:hidden; background:#f6f4f9; max-width:340px; margin:auto; }
+  .hp .kepala { background:var(--pw); color:var(--pt); text-align:center; padding:14px 12px 18px; }
+  .hp .kepala img { width:52px; height:52px; object-fit:contain; background:#fff; border-radius:50%; padding:4px; }
+  .hp .kepala .j { font-size:.82rem; font-weight:650; line-height:1.35; margin-top:8px; }
+  .hp .kepala .s { font-size:.7rem; opacity:.9; margin-top:4px; }
+  .hp .badan { background:#fff; margin:-8px 10px 12px; border-radius:12px; padding:12px; font-size:.75rem; }
+  .hp .pil { display:grid; gap:6px; margin:4px 0 10px; }
+  .hp .pil div { border:1.5px solid #ddd; border-radius:9px; padding:7px 2px; font-weight:600; line-height:1.2; font-size:.68rem;
+                 display:grid; grid-template-rows:auto 1fr; justify-items:center; align-items:center; row-gap:4px;
+                 text-align:center; min-height:56px; min-width:0; overflow-wrap:break-word; }
+  .hp .pil div:not(:has(.ik)) { grid-template-rows:1fr; }
+  .hp .pil .ik { font-size:1.05rem; line-height:1; }
+  .hp .pil div:first-child { border-color:var(--pw); background:var(--pm); }
+  .hp .fld { border:1.5px solid #ddd; border-radius:8px; padding:7px; color:#999; margin:3px 0 8px; }
+  .hp .lbl { font-weight:600; }
+  .hp .kirim { background:var(--pw); color:var(--pt); text-align:center; border-radius:8px; padding:9px; font-weight:650; }
+  .bar-simpan { position:sticky; bottom:0; background:#f6f4f9; padding:12px 0; display:flex; gap:10px; align-items:center; border-top:1px solid #e6e1ee; margin-top:16px; }
+  .galat { color:var(--merah); font-size:.9rem; }
+</style>
+</head>
+<body>
+<header class="atas">
+  <img src="{{ url_for('static', filename='logo_web.png') }}" alt="">
+  <div><div class="tag"><a href="/admin">← Semua kegiatan</a></div>
+    <h1>{{ 'Pengaturan Kegiatan' if k and k.id else ('Duplikat Kegiatan' if salin_dari else 'Kegiatan Baru') }}</h1></div>
+  {% if k and k.id %}<div class="kanan"><a class="btn" href="/admin/k/{{ k.id }}">Buka panel kegiatan →</a></div>{% endif %}
+</header>
+
+<div class="wadah">
+<form id="form" class="isi" onsubmit="return false">
+  <div>
+    <div class="kartu">
+      <h2>Identitas kegiatan</h2>
+      <label class="l" for="judul">Judul kegiatan *</label>
+      <textarea id="judul" rows="2" maxlength="300" placeholder="Contoh: Daftar Hadir Workshop Internet of Things untuk Guru SMK"></textarea>
+      <div class="bantu">Tampil di halaman peserta dan di kop PDF.</div>
+
+      <label class="l" for="judul_kop">Pemenggalan judul di kop PDF <span class="kecil">(opsional)</span></label>
+      <textarea id="judul_kop" rows="3" maxlength="500" placeholder="Kosongkan agar otomatis. Atau tulis per baris, mis.:&#10;Daftar Hadir Workshop&#10;Internet of Things untuk Guru SMK"></textarea>
+      <div class="galat" id="peringatan-kop" style="font-size:.8rem" hidden>Isi kop PDF berbeda dengan judul kegiatan. Perbarui atau kosongkan agar mengikuti judul.</div>
+
+      <label class="l" for="penyelenggara">Penyelenggara / subjudul <span class="kecil">(opsional)</span></label>
+      <input type="text" id="penyelenggara" maxlength="200" placeholder="Contoh: Pusat Studi Multimedia & Robotika (PSMURO) Universitas Gunadarma">
+
+      <div class="dua">
+        <div><label class="l" for="tanggal">Hari/Tanggal</label>
+          <input type="text" id="tanggal" maxlength="120" placeholder="Contoh: Sabtu, 9 Januari 2027"></div>
+        <div><label class="l" for="tempat">Tempat</label>
+          <input type="text" id="tempat" maxlength="200" placeholder="Contoh: Aula Kampus D"></div>
+      </div>
+    </div>
+
+    <div class="kartu" style="margin-top:16px">
+      <h2>Logo &amp; warna</h2>
+      <div class="logo-kotak">
+        <img id="logo-pratinjau" alt="Logo">
+        <div>
+          <input type="file" id="logo" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="aksi">
+            <button type="button" class="kedua" id="pilih-logo">Ganti logo…</button>
+            <button type="button" class="polos" id="logo-bawaan">Pakai logo Gunadarma</button>
+          </div>
+          <div class="bantu">PNG berlatar transparan paling bagus. Tepi kosong dipotong otomatis.</div>
+        </div>
+      </div>
+      <label class="l">Jumlah logo</label>
+      <div class="aksi" id="mode-logo">
+        <label class="pil-logo"><input type="radio" name="jml-logo" value="1"> 1 logo (kiri)</label>
+        <label class="pil-logo"><input type="radio" name="jml-logo" value="2"> 2 logo (kiri &amp; kanan)</label>
+      </div>
+      <div class="logo-kotak" id="kotak-logo2" style="margin-top:10px">
+        <img id="logo2-pratinjau" alt="Logo kedua">
+        <div>
+          <input type="file" id="logo2" accept="image/png,image/jpeg,image/webp" hidden>
+          <div class="aksi"><button type="button" class="kedua" id="pilih-logo2">Pilih logo kedua (kanan)…</button></div>
+          <div class="bantu">Mis. logo mitra, sekolah, sponsor, atau pemda. Tampil di kanan kop PDF &amp; halaman peserta.</div>
+        </div>
+      </div>
+      <label class="l">Warna tema (halaman peserta &amp; judul kolom PDF)</label>
+      <div class="warna" id="warna-kotak">
+        <input type="color" id="warna">
+        <span class="contoh" data-w="#5B2C8F" style="background:#5B2C8F" title="Ungu Gunadarma"></span>
+        <span class="contoh" data-w="#1F4E9E" style="background:#1F4E9E" title="Biru"></span>
+        <span class="contoh" data-w="#0F766E" style="background:#0F766E" title="Hijau toska"></span>
+        <span class="contoh" data-w="#B91C1C" style="background:#B91C1C" title="Merah"></span>
+        <span class="contoh" data-w="#C2410C" style="background:#C2410C" title="Oranye"></span>
+        <span class="contoh" data-w="#334155" style="background:#334155" title="Abu gelap"></span>
+      </div>
+    </div>
+
+    <div class="kartu" style="margin-top:16px">
+      <h2>Peserta</h2>
+      <label class="l" for="label_nama">Label kolom nama</label>
+      <input type="text" id="label_nama" maxlength="60" list="opsi-nama">
+      <datalist id="opsi-induk"><option>NIDN / NUPTK</option><option>NIDN</option><option>NUPTK</option><option>NPM</option>
+        <option>NIM</option><option>NUPTK / NIP</option><option>NIP</option><option>NISN</option><option>NIK</option></datalist>
+      <datalist id="opsi-nama"><option>Nama Lengkap &amp; Gelar</option><option>Nama Lengkap</option><option>Nama</option></datalist>
+
+      <label class="l">Jenis peserta</label>
+      <div class="bantu" style="margin:-2px 0 8px">Satu jenis saja = pilihan jenis disembunyikan dari form. Tiap jenis bisa punya label kolom asal sendiri (Prodi, Asal Sekolah, Instansi, Jabatan, …).</div>
+      <div class="preset" id="preset">
+        <span class="kecil" style="align-self:center">Template:</span>
+        <button type="button" class="polos" data-p="dgm">Dosen · Guru Pendamping · Mahasiswa</button>
+        <button type="button" class="polos" data-p="dm">Dosen · Mahasiswa</button>
+        <button type="button" class="polos" data-p="gs">Guru · Siswa</button>
+        <button type="button" class="polos" data-p="npp">Narasumber · Panitia · Peserta</button>
+        <button type="button" class="polos" data-p="umum">Peserta umum (1 jenis)</button>
+      </div>
+      <div class="kecil" style="display:grid;grid-template-columns:54px 1fr 1fr 34px;gap:8px;padding:0 11px 4px">
+        <span>Ikon</span><span>Nama jenis · contoh isian · nomor induk</span><span>Label kolom asal · saran pilihan</span><span></span></div>
+      <div id="jenis"></div>
+      <button type="button" class="kedua" id="tambah-jenis">+ Tambah jenis peserta</button>
+    </div>
+
+    <div class="kartu" style="margin-top:16px">
+      <h2>Keamanan QR</h2>
+      <div class="opsi kotak-opsi">
+        <input type="checkbox" id="qr_dinamis">
+        <div class="judul-opsi"><label for="qr_dinamis" style="cursor:pointer"><b>QR dinamis</b>: QR berganti setiap</label>
+          <select id="qr_interval" style="width:auto;padding:3px 6px">
+            {% for d in [10, 15, 20, 30, 60] %}<option value="{{ d }}">{{ d }}</option>{% endfor %}
+          </select><label for="qr_dinamis" style="cursor:pointer">detik.</label></div>
+        <label class="ket" for="qr_dinamis">Peserta harus memindai QR langsung dari layar di ruangan. Tautan yang difoto atau
+          diteruskan (mis. lewat WhatsApp) kedaluwarsa, dan setiap pindaian hanya berlaku untuk satu kali pengisian dalam
+          15 menit. Bisa juga dinyalakan/dimatikan langsung dari panel kegiatan.</label>
+      </div>
+    </div>
+
+    <div class="bar-simpan">
+      <button type="button" class="utama" id="simpan">{{ 'Simpan perubahan' if k and k.id else 'Buat kegiatan' }}</button>
+      <a class="btn polos" href="{{ '/admin/k/%d' % k.id if k and k.id else '/admin' }}">Batal</a>
+      <span class="galat" id="galat"></span>
+      {% if k and k.id %}<button type="button" class="bahaya" id="hapus" style="margin-left:auto">Hapus kegiatan</button>{% endif %}
+    </div>
+  </div>
+
+  <div class="pratinjau">
+    <div class="kartu">
+      <h2>Pratinjau halaman peserta</h2>
+      <div class="hp" id="hp">
+        <div class="kepala"><div class="logos"><img id="hp-logo" alt=""><img id="hp-logo2" alt="" hidden></div><div class="j" id="hp-judul"></div><div class="s" id="hp-sub"></div></div>
+        <div class="badan">
+          <div id="hp-pil-wrap"><div class="lbl">Hadir sebagai</div><div class="pil" id="hp-pil"></div></div>
+          <div class="lbl" id="hp-nama"></div><div class="fld">…</div>
+          <div id="hp-induk-wrap"><div class="lbl" id="hp-induk"></div><div class="fld">…</div></div>
+          <div class="lbl" id="hp-asal"></div><div class="fld" id="hp-asal-contoh">…</div>
+          <div class="lbl">Nomor Telepon / WhatsApp</div><div class="fld">08xxxxxxxxxx</div>
+          <div class="lbl">Tanda Tangan</div><div class="fld" style="height:54px"></div>
+          <div class="kirim">Kirim Kehadiran</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+</div>
+
+<script>
+const AWAL = {{ (k or {})|tojson }};
+const SALIN_DARI = {{ salin_dari|tojson }};
+const JUMLAH = {{ (jumlah_per_jenis or {})|tojson }};
+const LOGO_BAWAAN = "{{ url_for('static', filename='logo_web.png') }}";
+const $ = id => document.getElementById(id);
+const PRODI = ['Sistem Komputer', 'Teknik Informatika', 'Sistem Informasi', 'Teknik Elektro'];
+const PRESET = {
+  dgm: [{ nama: 'Dosen', ikon: '👨‍🏫', label_asal: 'Prodi', contoh: 'Contoh: Sistem Komputer', saran: PRODI, label_induk: 'NIDN / NUPTK', induk_wajib: true },
+        { nama: 'Guru Pendamping', ikon: '🧑‍🏫', label_asal: 'Asal Sekolah / Instansi', contoh: 'Contoh: SMK Negeri 1 Depok', saran: [], label_induk: 'NUPTK / NIP', induk_wajib: false },
+        { nama: 'Mahasiswa', ikon: '🎓', label_asal: 'Prodi', contoh: 'Contoh: Sistem Komputer', saran: PRODI, label_induk: 'NPM', induk_wajib: true }],
+  dm:  [{ nama: 'Dosen', ikon: '👨‍🏫', label_asal: 'Prodi', contoh: 'Contoh: Sistem Komputer', saran: PRODI, label_induk: 'NIDN / NUPTK', induk_wajib: true },
+        { nama: 'Mahasiswa', ikon: '🎓', label_asal: 'Prodi', contoh: 'Contoh: Sistem Komputer', saran: PRODI, label_induk: 'NPM', induk_wajib: true }],
+  gs:  [{ nama: 'Guru', ikon: '🧑‍🏫', label_asal: 'Asal Sekolah', contoh: 'Contoh: SMK Negeri 1 Depok', saran: [], label_induk: 'NUPTK / NIP', induk_wajib: false },
+        { nama: 'Siswa', ikon: '🎒', label_asal: 'Asal Sekolah', contoh: 'Contoh: SMK Negeri 1 Depok', saran: [], label_induk: 'NISN', induk_wajib: true }],
+  npp: [{ nama: 'Narasumber', ikon: '🎤', label_asal: 'Instansi', contoh: 'Contoh: Universitas Gunadarma', saran: [] },
+        { nama: 'Panitia', ikon: '🗂️', label_asal: 'Unit / Jabatan', contoh: 'Contoh: Lab PSMURO', saran: [] },
+        { nama: 'Peserta', ikon: '👤', label_asal: 'Asal Instansi', contoh: 'Contoh: SMA Negeri 3 Bekasi', saran: [] }],
+  umum:[{ nama: 'Peserta', ikon: '👤', label_asal: 'Asal Instansi', contoh: 'Contoh: Universitas Gunadarma', saran: [] }],
+};
+
+let logoFile = null, logoBawaan = false, logo2File = null;
+let duaLogo = !!AWAL.ada_logo2;
+let jenis = (AWAL.jenis || PRESET.umum).map(j => ({ ...j, lama: AWAL.id ? j.nama : '' }));
+
+// ---------- isi awal
+$('judul').value = AWAL.judul || '';
+$('judul_kop').value = AWAL.judul_kop || '';
+$('penyelenggara').value = AWAL.penyelenggara || '';
+$('tanggal').value = AWAL.tanggal || '';
+$('tempat').value = AWAL.tempat || '';
+$('warna').value = AWAL.warna || '#5B2C8F';
+$('label_nama').value = AWAL.label_nama || 'Nama Lengkap & Gelar';
+$('qr_dinamis').checked = !!AWAL.qr_dinamis;
+$('qr_interval').value = String(AWAL.qr_interval || 15);
+const logoAwal = AWAL.id ? `/admin/logo/${AWAL.id}.png?v=${encodeURIComponent(AWAL.diubah)}`
+               : SALIN_DARI ? `/admin/logo/${SALIN_DARI}.png` : LOGO_BAWAAN;
+$('logo-pratinjau').src = logoAwal;
+const logo2Awal = AWAL.ada_logo2 ? (AWAL.id ? `/admin/logo/${AWAL.id}.png?pos=2&v=${encodeURIComponent(AWAL.diubah)}`
+                                            : `/admin/logo/${SALIN_DARI}.png?pos=2`) : '';
+if (logo2Awal) $('logo2-pratinjau').src = logo2Awal;
+document.querySelector(`input[name=jml-logo][value="${duaLogo ? 2 : 1}"]`).checked = true;
+function aturModeLogo() { $('kotak-logo2').hidden = !duaLogo; pratinjau(); }
+document.querySelectorAll('input[name=jml-logo]').forEach(r => r.addEventListener('change', () => {
+  duaLogo = r.value === '2' && r.checked; aturModeLogo();
+  if (duaLogo && !$('logo2-pratinjau').getAttribute('src')) $('logo2').click();
+}));
+$('pilih-logo2').onclick = () => $('logo2').click();
+$('logo2').onchange = () => {
+  const f = $('logo2').files[0]; if (!f) return;
+  logo2File = f; $('logo2-pratinjau').src = URL.createObjectURL(f); pratinjau();
+};
+
+function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+
+// ---------- editor jenis
+function gambarJenis() {
+  $('jenis').innerHTML = jenis.map((j, i) => {
+    const n = JUMLAH[j.lama] || 0;
+    return `<div class="jenis-baris" data-i="${i}">
+      <input class="ikon" data-f="ikon" value="${esc(j.ikon || '')}" maxlength="8" title="Ikon (emoji, opsional)" placeholder="🙂">
+      <div><input data-f="nama" value="${esc(j.nama)}" maxlength="60" placeholder="Nama jenis, mis. Dosen"></div>
+      <div><input data-f="label_asal" value="${esc(j.label_asal || '')}" maxlength="60" placeholder="Label kolom asal, mis. Prodi"></div>
+      <div class="tombol">
+        <button type="button" class="polos" data-a="naik" title="Naikkan" ${i === 0 ? 'disabled' : ''}>▲</button>
+        <button type="button" class="polos" data-a="turun" title="Turunkan" ${i === jenis.length - 1 ? 'disabled' : ''}>▼</button>
+        <button type="button" class="bahaya" data-a="hapus" title="Hapus jenis">✕</button>
+      </div>
+      <div class="lebar">
+        <input data-f="contoh" value="${esc(j.contoh || '')}" maxlength="100" placeholder="Contoh isian, mis. Contoh: Sistem Komputer">
+        <input data-f="saran" value="${esc((j.saran || []).join(', '))}" placeholder="Pilihan saran (pisahkan koma, opsional)">
+      </div>
+      <div class="induk">
+        <input data-f="label_induk" list="opsi-induk" value="${esc(j.label_induk || '')}" maxlength="40"
+               placeholder="Nomor induk: mis. NPM, NIDN / NUPTK (kosong = tidak ditanya)">
+        <label title="Peserta wajib mengisi"><input type="checkbox" data-f="induk_wajib" ${j.induk_wajib ? 'checked' : ''} ${j.label_induk ? '' : 'disabled'}> wajib</label>
+        <label title="Hanya angka (keyboard angka di HP)"><input type="checkbox" data-f="induk_angka" ${j.induk_angka !== false ? 'checked' : ''} ${j.label_induk ? '' : 'disabled'}> hanya angka</label>
+      </div>
+      ${n ? `<div class="info kecil">${n} peserta sudah tercatat sebagai "${esc(j.lama)}". Mengganti nama akan ikut memperbarui data mereka.</div>` : ''}
+    </div>`; }).join('');
+  pratinjau();
+}
+$('jenis').addEventListener('input', e => {
+  const b = e.target.closest('.jenis-baris'), f = e.target.dataset.f; if (!b || !f) return;
+  const j = jenis[+b.dataset.i];
+  if (e.target.type === 'checkbox') j[f] = e.target.checked;
+  else j[f] = f === 'saran' ? e.target.value.split(',').map(s => s.trim()).filter(Boolean) : e.target.value;
+  if (f === 'label_induk') {   // opsi wajib/angka hanya berlaku bila ada label
+    b.querySelectorAll('.induk input[type=checkbox]').forEach(c => c.disabled = !e.target.value.trim());
+  }
+  pratinjau();
+});
+$('jenis').addEventListener('click', e => {
+  const a = e.target.dataset.a; if (!a) return;
+  const i = +e.target.closest('.jenis-baris').dataset.i;
+  if (a === 'hapus') {
+    if (JUMLAH[jenis[i].lama]) return alert(`Jenis "${jenis[i].lama}" sudah memiliki peserta, tidak bisa dihapus.`);
+    if (jenis.length === 1) return alert('Minimal harus ada satu jenis peserta.');
+    jenis.splice(i, 1);
+  }
+  if (a === 'naik' && i > 0) [jenis[i - 1], jenis[i]] = [jenis[i], jenis[i - 1]];
+  if (a === 'turun' && i < jenis.length - 1) [jenis[i + 1], jenis[i]] = [jenis[i], jenis[i + 1]];
+  gambarJenis();
+});
+$('tambah-jenis').onclick = () => { jenis.push({ nama: '', ikon: '', label_asal: 'Asal Instansi', contoh: '', saran: [], lama: '',
+  label_induk: '', induk_wajib: false, induk_angka: true }); gambarJenis();
+  $('jenis').lastElementChild.querySelector('[data-f=nama]').focus(); };
+$('preset').addEventListener('click', e => {
+  const p = PRESET[e.target.dataset.p]; if (!p) return;
+  const terpakai = Object.keys(JUMLAH).filter(n => JUMLAH[n] && !p.some(x => x.nama === n));
+  if (terpakai.length) return alert('Template tidak bisa dipakai: jenis ' + terpakai.join(', ') + ' sudah memiliki peserta.');
+  jenis = p.map(j => ({ ...j, saran: [...j.saran], lama: JUMLAH[j.nama] ? j.nama : (AWAL.id && (AWAL.jenis || []).some(x => x.nama === j.nama) ? j.nama : '') }));
+  gambarJenis();
+});
+
+// ---------- logo & warna
+$('pilih-logo').onclick = () => $('logo').click();
+$('logo').onchange = () => {
+  const f = $('logo').files[0]; if (!f) return;
+  logoFile = f; logoBawaan = false; $('logo-pratinjau').src = URL.createObjectURL(f); pratinjau();
+};
+$('logo-bawaan').onclick = () => { logoFile = null; logoBawaan = true; $('logo').value = ''; $('logo-pratinjau').src = LOGO_BAWAAN; pratinjau(); };
+$('warna-kotak').addEventListener('click', e => { if (e.target.dataset.w) { $('warna').value = e.target.dataset.w; pratinjau(); } });
+
+function muda(hex, p = 0.88) {
+  const n = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  return '#' + n.map(c => Math.round(c + (255 - c) * p).toString(16).padStart(2, '0')).join('');
+}
+function teksDi(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6 ? '#1d1b22' : '#ffffff';
+}
+
+// ---------- pratinjau
+function pratinjau() {
+  const w = $('warna').value, hp = $('hp');
+  hp.style.setProperty('--pw', w); hp.style.setProperty('--pm', muda(w)); hp.style.setProperty('--pt', teksDi(w));
+  document.documentElement.style.setProperty('--tema', w);
+  document.documentElement.style.setProperty('--tema-muda', muda(w));
+  document.documentElement.style.setProperty('--tema-teks', teksDi(w));
+  $('hp-logo').src = $('logo-pratinjau').src;
+  const src2 = $('logo2-pratinjau').getAttribute('src');
+  $('hp-logo2').hidden = !(duaLogo && src2);
+  if (duaLogo && src2) $('hp-logo2').src = src2;
+  $('hp-judul').textContent = $('judul').value || 'Judul kegiatan';
+  $('hp-sub').textContent = [$('tanggal').value, $('tempat').value].filter(Boolean).join(' · ');
+  const valid = jenis.filter(j => j.nama.trim());
+  $('hp-pil-wrap').hidden = valid.length < 2;
+  $('hp-pil').style.gridTemplateColumns = `repeat(${Math.min(valid.length, 3)}, minmax(0, 1fr))`;
+  $('hp-pil').innerHTML = valid.map(j => `<div>${j.ikon ? `<span class="ik">${esc(j.ikon)}</span>` : ''}<span>${esc(j.nama)}</span></div>`).join('');
+  $('hp-nama').textContent = $('label_nama').value || 'Nama';
+  $('hp-asal').textContent = (valid[0] && valid[0].label_asal) || 'Asal';
+  const li = valid[0] && (valid[0].label_induk || '').trim();
+  $('hp-induk-wrap').hidden = !li;
+  $('hp-induk').textContent = li ? li + (valid[0].induk_wajib ? '' : ' (opsional)') : '';
+  $('hp-asal-contoh').textContent = (valid[0] && valid[0].contoh) || '…';
+}
+['judul', 'tanggal', 'tempat', 'label_nama', 'warna'].forEach(id => $(id).addEventListener('input', pratinjau));
+function cekKop() {   // ingatkan bila pemenggalan kop tidak lagi sesuai judul
+  const norm = s => s.toLowerCase().replace(/\s+/g, ' ').trim();
+  const kop = norm($('judul_kop').value);
+  $('peringatan-kop').hidden = !kop || kop === norm($('judul').value);
+}
+['judul', 'judul_kop'].forEach(id => $(id).addEventListener('input', cekKop)); cekKop();
+
+// ---------- simpan / hapus
+$('simpan').onclick = async () => {
+  $('galat').textContent = '';
+  const data = {
+    id: AWAL.id || null, salin_logo_dari: SALIN_DARI, logo_bawaan: logoBawaan, hapus_logo2: !duaLogo,
+    judul: $('judul').value, judul_kop: $('judul_kop').value, penyelenggara: $('penyelenggara').value,
+    tanggal: $('tanggal').value, tempat: $('tempat').value, warna: $('warna').value,
+    label_nama: $('label_nama').value, jenis: jenis.filter(j => j.nama.trim()),
+    qr_dinamis: $('qr_dinamis').checked, qr_interval: +$('qr_interval').value,
+  };
+  if (data.judul.trim().length < 3) { $('galat').textContent = 'Judul kegiatan wajib diisi.'; return $('judul').focus(); }
+  if (!data.jenis.length) return $('galat').textContent = 'Minimal harus ada satu jenis peserta.';
+  const fd = new FormData(); fd.append('data', JSON.stringify(data));
+  if (logoFile) fd.append('logo', logoFile);
+  if (duaLogo && logo2File) fd.append('logo2', logo2File);
+  if (duaLogo && !logo2File && !$('logo2-pratinjau').getAttribute('src'))
+    return $('galat').textContent = 'Pilih file logo kedua, atau ubah ke "1 logo".';
+  $('simpan').disabled = true;
+  try {
+    const j = await (await fetch('/admin/api/kegiatan/simpan', { method: 'POST', body: fd })).json();
+    if (!j.ok) throw new Error(j.pesan);
+    location.href = '/admin/k/' + j.id;
+  } catch (e) { $('galat').textContent = e.message || 'Gagal menyimpan.'; $('simpan').disabled = false; }
+};
+const tHapus = $('hapus');
+if (tHapus) tHapus.onclick = async () => {
+  const n = Object.values(JUMLAH).reduce((a, b) => a + b, 0);
+  const t = prompt(`Kegiatan ini beserta ${n} data hadirnya akan dihapus permanen dan tidak bisa dikembalikan.\nPastikan PDF sudah diunduh.\n\nKetik HAPUS untuk melanjutkan:`);
+  if (t !== 'HAPUS') return;
+  await fetch(`/admin/api/kegiatan/${AWAL.id}/hapus`, { method: 'POST' });
+  location.href = '/admin';
+};
+
+gambarJenis();
+aturModeLogo();
+</script>
+</body>
+</html>

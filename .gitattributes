@@ -1,0 +1,37 @@
+# ==========================================================
+# Sistem Absensi QR - .gitattributes
+# ==========================================================
+
+# Normalisasi akhir baris otomatis untuk semua file teks
+* text=auto
+
+# Kode & dokumen: selalu LF di repository dan di working copy
+*.py    text eol=lf diff=python
+*.html  text eol=lf diff=html
+*.css   text eol=lf diff=css
+*.js    text eol=lf
+*.json  text eol=lf
+*.md    text eol=lf diff=markdown
+*.txt   text eol=lf
+*.ini   text eol=lf
+*.csv   text eol=lf
+
+# Skrip shell harus LF (CRLF membuat skrip gagal di Linux/macOS)
+*.sh    text eol=lf
+
+# Skrip batch Windows harus CRLF (LF bisa membuat .bat gagal dijalankan)
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# File biner: jangan diubah akhir barisnya dan jangan di-diff sebagai teks
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.pdf   binary
+*.zip   binary
+*.exe   binary
+*.db    binary
+*.sqlite binary
